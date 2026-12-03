@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-ytvzdc]
-    paths: ["outils/diag-sons.js", ".github/workflows/diag-ios.yml"]
+    paths: ["outils/diag-*.js", ".github/workflows/diag-ios.yml"]
 
 jobs:
   simulateur:
@@ -27,7 +27,7 @@ jobs:
           npm ci
           npm run sync
           f=ios/App/App/public/index.html
-          { printf '<script>'; cat ../outils/diag-sons.js; printf '</script>'; } > /tmp/diag.html
+          { printf '<script>'; cat ../outils/diag-parcours.js; printf '</script><script>'; cat ../outils/diag-sons.js; printf '</script>'; } > /tmp/diag.html
           python3 - "$f" <<'PY'
           import sys
           p = sys.argv[1]; s = open(p).read(); d = open('/tmp/diag.html').read()
@@ -50,7 +50,7 @@ jobs:
           xcrun simctl bootstatus "$dev" -b
           xcrun simctl install "$dev" "$app"
           ( xcrun simctl launch --console-pty "$dev" fr.shopatat.motdepasse > "$RUNNER_TEMP/console.txt" 2>&1 & )
-          for i in $(seq 1 60); do grep -q "DIAG FIN" "$RUNNER_TEMP/console.txt" 2>/dev/null && break; sleep 2; done
+          for i in $(seq 1 90); do grep -q "FIN PARCOURS" "$RUNNER_TEMP/console.txt" 2>/dev/null && break; sleep 2; done
           grep -a "DIAG" "$RUNNER_TEMP/console.txt" | tee -a "$GITHUB_STEP_SUMMARY" || tail -50 "$RUNNER_TEMP/console.txt"
       - uses: actions/upload-artifact@v4
         if: always()
