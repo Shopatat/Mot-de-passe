@@ -27,6 +27,40 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 /// qui passe par iOS (`isIdleTimerDisabled`), sans toucher au code du jeu.
 class JeuViewController: CAPBridgeViewController, WKScriptMessageHandler {
 
+    /// Les sons lus par Web Audio (musique du menu, attentes de qualifs et de finale) sont chargés avec `fetch`.
+    /// Pour un .mp3 ou un .wav demandé sans plage d'octets, Capacitor répond sans code HTTP : `fetch` voit une
+    /// erreur et le jeu reste muet. On demande donc ces fichiers avec `Range: bytes=0-` (réponse 206 complète,
+    /// le chemin qu'emprunte déjà la balise <audio>), et en dernier recours par XMLHttpRequest.
+    private static let scriptSons = """
+    (() => {
+      const MEDIAS = ['mp3', 'wav', 'm4a', 'aac', 'aiff', 'flac', 'mp4', 'm4v', 'mov', 'ac3', 'au'];
+      const media = (u) => {
+        try {
+          const x = new URL(u, location.href);
+          if (x.protocol !== location.protocol || x.host !== location.host) return null; // origin vaut « null » pour capacitor://
+          return MEDIAS.includes(x.pathname.split('.').pop().toLowerCase()) ? x.href : null;
+        } catch (e) { return null; }
+      };
+      const parXHR = (href) => new Promise((ok, ko) => {
+        const x = new XMLHttpRequest();
+        x.open('GET', href);
+        x.responseType = 'arraybuffer';
+        x.onload = () => (x.response && x.response.byteLength ? ok(new Response(x.response, { status: 200 })) : ko(new TypeError('Son introuvable')));
+        x.onerror = () => ko(new TypeError('Son introuvable'));
+        x.send();
+      });
+      const fetchOrigine = window.fetch.bind(window);
+      window.fetch = function (entree, options) {
+        const href = (typeof entree === 'string' || entree instanceof URL) ? media(String(entree)) : null;
+        if (!href || (options && options.method && options.method.toUpperCase() !== 'GET')) return fetchOrigine(entree, options);
+        const entetes = new Headers((options && options.headers) || {});
+        if (!entetes.has('Range')) entetes.set('Range', 'bytes=0-');
+        return fetchOrigine(href, Object.assign({}, options, { headers: entetes }))
+          .then((r) => (r.ok ? r : parXHR(href)), () => parXHR(href));
+      };
+    })();
+    """
+
     private static let scriptEcran = """
     (() => {
       const poster = (on) => { try { webkit.messageHandlers.ecran.postMessage(on); } catch (e) {} };
@@ -62,6 +96,8 @@ class JeuViewController: CAPBridgeViewController, WKScriptMessageHandler {
 
     override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let config = super.webViewConfiguration(for: instanceConfiguration)
+        config.userContentController.addUserScript(
+            WKUserScript(source: JeuViewController.scriptSons, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.addUserScript(
             WKUserScript(source: JeuViewController.scriptEcran, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         config.userContentController.add(RelaisMessages(self), name: "ecran")
