@@ -1,0 +1,9 @@
+{
+  "appId": "fr.shopatat.motdepasse",
+  "appName": "Mot de Passe",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#030405"
+  }
+}
