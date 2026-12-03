@@ -105,16 +105,17 @@ class JeuViewController: CAPBridgeViewController, WKScriptMessageHandler {
     })();
     """
 
-    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
-        let config = super.webViewConfiguration(for: instanceConfiguration)
-        config.userContentController.addUserScript(
-            WKUserScript(source: JeuViewController.scriptSons, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        config.userContentController.addUserScript(
-            WKUserScript(source: JeuViewController.scriptEcran, injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        config.userContentController.addUserScript(
-            WKUserScript(source: JeuViewController.styleAppli, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        config.userContentController.add(RelaisMessages(self), name: "ecran")
-        return config
+    // Les scripts sont posés une fois la page web créée : Capacitor remplace le userContentController
+    // de la configuration par le sien (prepareWebView), ce qui effaçait ceux ajoutés dans webViewConfiguration
+    // (constaté au simulateur : ni le correctif des sons ni l'écran allumé n'étaient actifs en 1.0 (1) et (2)).
+    // capacitorDidLoad est appelé avant le chargement de la page, les scripts s'appliquent donc dès le début.
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        guard let contenu = webView?.configuration.userContentController else { return }
+        contenu.addUserScript(WKUserScript(source: JeuViewController.scriptSons, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        contenu.addUserScript(WKUserScript(source: JeuViewController.scriptEcran, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        contenu.addUserScript(WKUserScript(source: JeuViewController.styleAppli, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        contenu.add(RelaisMessages(self), name: "ecran")
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {

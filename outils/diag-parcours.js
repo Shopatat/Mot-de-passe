@@ -28,13 +28,14 @@
   const toucher = async (sel, nom) => {
     const el = document.querySelector(sel);
     if(!el){ log('introuvable', sel); return false; }
-    const vis = el.offsetParent !== null || getComputedStyle(el).position === 'fixed';
+    const vis = visible(el);
     log('touche', nom || sel, vis ? '' : '(caché)');
     ['pointerdown', 'touchstart', 'pointerup', 'touchend'].forEach(t => { try { el.dispatchEvent(new Event(t, { bubbles: true })); } catch(e){} });
     el.click();
     await attendre(1500);
     return true;
   };
+  const visible = el => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const ecran = () => { const s = document.querySelector('.screen.active'); return s ? s.id : '?'; };
   window.addEventListener('load', async () => {
     for(let i = 0; i < 40 && !document.querySelector('#boot-play.shown'); i++) await attendre(500);
@@ -44,12 +45,13 @@
     log('écran', ecran());
     await toucher('#btn-start-game', 'Lancer la partie');
     log('écran', ecran());
-    const visibles = [...document.querySelectorAll('button')].filter(b => b.offsetParent !== null).map(b => b.id || b.textContent.trim().slice(0, 20));
+    const visibles = [...document.querySelectorAll('button')].filter(b => visible(b)).map(b => b.id || b.textContent.trim().slice(0, 20));
     log('boutons visibles', visibles.slice(0, 25));
-    for(const id of ['#btn-first-giver-random', '#btn-ready', '#btn-correct', '#btn-correct', '#btn-not-found', '#btn-next-turn']){
-      if(document.querySelector(id) && document.querySelector(id).offsetParent !== null){ await toucher(id); await attendre(2500); log('écran', ecran()); }
+    for(const id of ['#btn-first-giver-random', '#btn-ready', '#btn-first-giver-random', '#btn-ready', '#btn-correct', '#btn-correct', '#btn-not-found', '#btn-next-turn']){
+      if(visible(document.querySelector(id))){ await toucher(id); await attendre(2500); log('écran', ecran()); }
     }
     await attendre(5000);
+    log('écran écoute allumé (iOS) :', JSON.stringify(window.__ecranAllume || null), 'wakeLock remplacé :', !!(navigator.wakeLock && !String(navigator.wakeLock.request).includes('native')), 'sélection :', getComputedStyle(document.body).webkitUserSelect);
     log('FIN PARCOURS');
   });
 })();
