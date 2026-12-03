@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/project-thread-ytvzdc]
-    paths: ["outils/diag-*.js", ".github/workflows/diag-ios.yml"]
+    paths: ["outils/diag-*.js", ".github/workflows/diag-ios.yml", "appli-ios/**"]
 
 jobs:
   simulateur:
