@@ -26,3 +26,9 @@ npm ci
 npm run sync
 npx cap open ios
 ```
+
+## Contrôle au simulateur
+
+`.github/workflows/diag-ios.yml` lance l'appli dans un simulateur iPhone à chaque PR, joue un début de partie tout seul (`outils/diag-parcours.js`) et vérifie que les sons arrivent et partent, que l'écran allumé est actif et qu'il n'y a pas d'erreur JavaScript. Les lignes `DIAG` sont dans les annotations du run.
+
+Attention : le `SceneDelegate` de Capacitor crée lui-même le contrôleur de la page, c'est là qu'il faut nommer `JeuViewController` (le storyboard est ignoré).
