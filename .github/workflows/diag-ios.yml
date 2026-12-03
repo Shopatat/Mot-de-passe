@@ -1,12 +1,12 @@
-# Diagnostic : lance l'appli dans un simulateur iPhone et note comment le jeu reçoit ses fichiers son.
-# Rien n'est envoyé chez Apple. À la main depuis l'onglet Actions.
+# Contrôle avant envoi : lance l'appli dans un simulateur iPhone, joue un début de partie tout seul
+# (outils/diag-parcours.js) et vérifie que les sons se chargent et partent, sans erreur JavaScript.
+# Rien n'est envoyé chez Apple. Les résultats sont dans les annotations du run.
 name: Diagnostic iPhone
 
 on:
+  pull_request:
+    paths: ["index.html", "sounds/**", "outils/diag-*.js", ".github/workflows/diag-ios.yml", "appli-ios/**"]
   workflow_dispatch:
-  push:
-    branches: [claude/project-thread-ytvzdc]
-    paths: ["outils/diag-*.js", ".github/workflows/diag-ios.yml", "appli-ios/**"]
 
 jobs:
   simulateur:
@@ -64,6 +64,15 @@ jobs:
           for i, b in enumerate(blocs[:9]):
               print('::notice title=diag %d::' % i + b.replace('%', '%25').replace('\r', '').replace('\n', '%0A'))
           PY
+      - name: Vérifier
+        run: |
+          d="$RUNNER_TEMP/diag.txt"
+          ok=true
+          grep -q 'jeu sounds/music-menu.mp3 {"status":206' "$d" || { echo "::error::Les fichiers son n'arrivent pas en 206 (correctif de la coque inactif ?)"; ok=false; }
+          grep -q '▶ buffer 62.2 s boucle=true ctx=running' "$d" || { echo "::error::La musique du menu n'est pas partie"; ok=false; }
+          grep -q 'wakeLock remplacé : true' "$d" || { echo "::error::L'écran allumé de la coque est inactif"; ok=false; }
+          if grep -E "ERREUR|PROMESSE REJETÉE|DÉCODAGE RATÉ" "$d"; then echo "::error::Erreurs JavaScript pendant le parcours"; ok=false; fi
+          $ok
       - uses: actions/upload-artifact@v4
         if: always()
         with:
