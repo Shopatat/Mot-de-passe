@@ -51,7 +51,19 @@ jobs:
           xcrun simctl install "$dev" "$app"
           ( xcrun simctl launch --console-pty "$dev" fr.shopatat.motdepasse > "$RUNNER_TEMP/console.txt" 2>&1 & )
           for i in $(seq 1 90); do grep -q "FIN PARCOURS" "$RUNNER_TEMP/console.txt" 2>/dev/null && break; sleep 2; done
-          grep -a "DIAG" "$RUNNER_TEMP/console.txt" | tee -a "$GITHUB_STEP_SUMMARY" || tail -50 "$RUNNER_TEMP/console.txt"
+          grep -a "DIAG" "$RUNNER_TEMP/console.txt" > "$RUNNER_TEMP/diag.txt" || tail -40 "$RUNNER_TEMP/console.txt" > "$RUNNER_TEMP/diag.txt"
+          # Résultats en annotations (lisibles par l'API, contrairement au journal)
+          python3 - "$RUNNER_TEMP/diag.txt" <<'PY'
+          import sys
+          lignes = [l.rstrip()[:300] for l in open(sys.argv[1], errors='replace')]
+          bloc, blocs = '', []
+          for l in lignes:
+              if len(bloc) + len(l) > 3500: blocs.append(bloc); bloc = ''
+              bloc += l + '\n'
+          blocs.append(bloc)
+          for i, b in enumerate(blocs[:9]):
+              print('::notice title=diag %d::' % i + b.replace('%', '%25').replace('\r', '').replace('\n', '%0A'))
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
