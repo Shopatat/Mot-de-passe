@@ -25,3 +25,18 @@ for y in range(h):
 out = Image.fromarray(a.clip(0, 255).astype(np.uint8)).resize((1024, 1024), Image.LANCZOS)
 out.save("appli-ios/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png")
 print("icône écrite")
+
+# Variante mode nuit d'iOS (« A, graphite », choisie par Fabien le 05/12/2026) :
+# le cadre chromé clair devient un métal foncé (même dégradé, assombri), le cadre
+# rouge et l'écran ne changent pas. Tout ce qui est hors du cadre rouge est repeint.
+from PIL import ImageDraw
+b = np.asarray(out).astype(float)
+rouge = (b[..., 0] > 110) & (b[..., 0] - b[..., 1] > 60)
+m = Image.fromarray((rouge * 255).astype(np.uint8)).copy()
+ImageDraw.floodfill(m, (0, 0), 128)
+dehors = np.array(m) == 128
+lum = b.mean(-1) / 255
+nuit = np.clip(0.045 + (lum - 0.35) / 0.55 * 0.26, 0.045, 0.33)
+b[dehors] = nuit[dehors][:, None] * 255 * np.array([1.0, 1.0, 1.04])
+Image.fromarray(b.clip(0, 255).astype(np.uint8)).save("appli-ios/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-sombre.png")
+print("icône sombre écrite")
