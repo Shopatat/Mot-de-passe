@@ -49,9 +49,20 @@ jobs:
           xcrun simctl boot "$dev"
           xcrun simctl bootstatus "$dev" -b
           xcrun simctl install "$dev" "$app"
-          ( xcrun simctl launch --console-pty "$dev" fr.shopatat.motdepasse > "$RUNNER_TEMP/console.txt" 2>&1 & )
+          # Juste après le démarrage du simulateur, le lancement reste parfois muet
+          # (aucune sortie, deux fois sur PR 5 et 6) : on relance tant que rien n'arrive.
+          for essai in 1 2 3; do
+            : > "$RUNNER_TEMP/console.txt"
+            ( xcrun simctl launch --console-pty "$dev" fr.shopatat.motdepasse > "$RUNNER_TEMP/console.txt" 2>&1 & )
+            for i in $(seq 1 15); do grep -qa "DIAG" "$RUNNER_TEMP/console.txt" && break; sleep 2; done
+            grep -qa "DIAG" "$RUNNER_TEMP/console.txt" && break
+            echo "Lancement $essai muet : $(tail -c 300 "$RUNNER_TEMP/console.txt")"
+            echo "::notice title=relance::lancement $essai sans sortie après 30 s"
+            xcrun simctl terminate "$dev" fr.shopatat.motdepasse || true
+            sleep 3
+          done
           for i in $(seq 1 90); do grep -q "FIN PARCOURS" "$RUNNER_TEMP/console.txt" 2>/dev/null && break; sleep 2; done
-          grep -a "DIAG" "$RUNNER_TEMP/console.txt" > "$RUNNER_TEMP/diag.txt" || tail -40 "$RUNNER_TEMP/console.txt" > "$RUNNER_TEMP/diag.txt"
+          grep -a "DIAG" "$RUNNER_TEMP/console.txt" > "$RUNNER_TEMP/diag.txt" || { echo "aucune ligne DIAG, fin de la console :"; tail -40 "$RUNNER_TEMP/console.txt"; } > "$RUNNER_TEMP/diag.txt"
           # Résultats en annotations (lisibles par l'API, contrairement au journal)
           python3 - "$RUNNER_TEMP/diag.txt" <<'PY'
           import sys
